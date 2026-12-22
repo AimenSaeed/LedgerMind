@@ -1,0 +1,62 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Virtual Environments ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Environment Variables & Secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Database & Runtime Artifacts ---
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite3-journal
+uploads/
+tmp/
+temp/
+logs/
+*.log
+
+# --- Private / Real Financial Data (NEVER commit!) ---
+data/private/
+data/real/
+*.local.csv
+*.local.pdf
+
+# --- ML Models / Large Generated Artifacts ---
+*.pkl
+*.joblib
+*.h5
+*.pt
+
+# --- IDE / Editor ---
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# --- OS Files ---
+.DS_Store
+Thumbs.db
+Desktop.ini

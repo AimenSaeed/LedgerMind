@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a bug in OCR extraction, Backend/ML, Frontend, or Integration.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options:
+        - ocr
+        - backend / ml
+        - frontend
+        - integration
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly, including any error message or wrong extracted/matched value.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Run ...
+        2. Upload synthetic sample file ...
+        3. See error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Data Safety Check
+      options:
+        - label: I confirmed NO real/private invoices, bank statements, or secrets are attached here.
+          required: true

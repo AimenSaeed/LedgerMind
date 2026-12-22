@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Syntax, Data & Safety Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Block forbidden files (.env, DB files, private data)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BAD=$(git ls-files | grep -E '(^|/)\.env(\..+)?$|\.(db|sqlite|sqlite3)$|^data/private/|^data/real/' | grep -v '\.env\.example$' || true)
+          if [ -n "$BAD" ]; then
+            echo "::error::Forbidden sensitive or runtime files are tracked in git:"
+            echo "$BAD"
+            exit 1
+          fi
+          echo "No forbidden files tracked."
+
+      - name: Check Python syntax
+        shell: bash
+        run: |
+          python -m compileall -q ocr backend tests
+
+      - name: Validate JSON files
+        shell: bash
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          json_files = sorted(Path("data").rglob("*.json"))
+          for path in json_files:
+              with path.open(encoding="utf-8") as f:
+                  json.load(f)
+              print(f"Valid JSON: {path}")
+          if not json_files:
+              print("No JSON files under data/ yet.")
+          EOF
+
+      - name: Validate OCR sample contract fields
+        shell: bash
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          sample = Path("data/expected_outputs/sample_invoice_output.json")
+          if not sample.exists():
+              print("No sample_invoice_output.json found; skipping.")
+              raise SystemExit(0)
+
+          required_keys = {
+              "source_filename",
+              "file_type",
+              "extraction_method",
+              "invoice_number",
+              "invoice_date",
+              "supplier_name",
+              "currency",
+              "total_amount",
+              "tax_amount",
+              "payment_information",
+              "confidence",
+              "needs_review",
+              "warnings",
+          }
+          data = json.loads(sample.read_text(encoding="utf-8"))
+          missing = sorted(required_keys - set(data.keys()))
+          if missing:
+              raise SystemExit(f"Missing required OCR contract keys in {sample}: {missing}")
+          print("OCR sample contract keys verified.")
+          EOF
+
+      - name: Run pytest if test files exist
+        shell: bash
+        run: |
+          if find tests -maxdepth 4 \( -name "test_*.py" -o -name "*_test.py" \) | grep -q .; then
+            python -m pip install --upgrade pip
+            if [ -f requirements.txt ]; then
+              python -m pip install -r requirements.txt
+            fi
+            if [ -f ocr/requirements.txt ]; then
+              python -m pip install -r ocr/requirements.txt
+            fi
+            if [ -f backend/requirements.txt ]; then
+              python -m pip install -r backend/requirements.txt
+            fi
+            python -m pip install pytest
+            pytest -q
+          else
+            echo "No pytest files found yet; skipping."
+          fi

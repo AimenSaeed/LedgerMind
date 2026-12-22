@@ -1,0 +1,45 @@
+name: Feature / Task
+description: Track a Day 1–4 task for OCR, Backend/ML, Frontend, or Docs.
+title: "[Task]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module / Owner
+      options:
+        - ocr (Aimen)
+        - backend / ml (Hassan)
+        - frontend (Mujeeb)
+        - integration (all)
+        - docs
+    validations:
+      required: true
+  - type: dropdown
+    id: day
+    attributes:
+      label: Target Milestone
+      options:
+        - Day 1 - Planning & Setup
+        - Day 2 - Core Modules
+        - Day 3 - System Integration
+        - Day 4 - Testing & Presentation
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What needs to be built?
+      description: Keep the scope small enough for one focused PR.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      placeholder: |
+        - [ ] Works with sample data in data/
+        - [ ] Matches Shared Data Contract in ROLE-GUIDES.md
+        - [ ] Tested locally before opening PR
+    validations:
+      required: true

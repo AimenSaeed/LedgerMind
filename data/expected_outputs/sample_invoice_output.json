@@ -1,0 +1,27 @@
+{
+  "source_filename": "sample_inv_001.pdf",
+  "file_type": "pdf",
+  "extraction_method": "pymupdf",
+  "invoice_number": "INV-2026-001",
+  "invoice_date": "2026-12-10",
+  "supplier_name": "Acme Office Supplies",
+  "currency": "PKR",
+  "total_amount": 15750.0,
+  "tax_amount": 750.0,
+  "payment_information": {
+    "method": "Bank Transfer",
+    "status": "Paid",
+    "reference": "TXN-88912"
+  },
+  "confidence": {
+    "invoice_number": 0.96,
+    "invoice_date": 0.94,
+    "supplier_name": 0.91,
+    "total_amount": 0.98,
+    "tax_amount": 0.9,
+    "payment_information": 0.85,
+    "overall": 0.92
+  },
+  "needs_review": false,
+  "warnings": []
+}
