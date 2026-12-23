@@ -1,0 +1,380 @@
+[
+  {
+    "source_filename": "inv_001_clean_office.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "clean_pdf",
+    "expected_category": "Office expenses",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "INV-2026-001",
+      "invoice_date": "2026-12-10",
+      "supplier_name": "Acme Office Supplies",
+      "currency": "PKR",
+      "total_amount": 15750.0,
+      "tax_amount": 750.0,
+      "payment_information": {
+        "method": "Bank Transfer",
+        "status": "Paid",
+        "reference": "TXN-88912"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_002_clean_food.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "clean_pdf",
+    "expected_category": "Food and supplies",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "INV-2026-002",
+      "invoice_date": "2026-12-11",
+      "supplier_name": "GreenValley Foods & Catering",
+      "currency": "PKR",
+      "total_amount": 8400.0,
+      "tax_amount": 400.0,
+      "payment_information": {
+        "method": "Card",
+        "status": "Paid",
+        "reference": "TXN-88915"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_003_clean_equipment.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "clean_pdf",
+    "expected_category": "Equipment",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "BILL-2026-103",
+      "invoice_date": "2026-12-11",
+      "supplier_name": "TechCore Hardware Ltd",
+      "currency": "PKR",
+      "total_amount": 125000.0,
+      "tax_amount": 18000.0,
+      "payment_information": {
+        "method": "Bank Transfer",
+        "status": "Paid",
+        "reference": "TXN-88920"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_004_amount_mismatch.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "clean_pdf",
+    "expected_category": "Office expenses",
+    "expected_reconciliation_status": "amount_mismatch",
+    "expected_fields": {
+      "invoice_number": "INV-2026-004",
+      "invoice_date": "2026-12-12",
+      "supplier_name": "Metro Stationery Hub",
+      "currency": "PKR",
+      "total_amount": 6200.0,
+      "tax_amount": 200.0,
+      "payment_information": {
+        "method": "Bank Transfer",
+        "status": "Paid",
+        "reference": "TXN-88924"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_005_unmatched_transport.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "clean_pdf",
+    "expected_category": "Transportation",
+    "expected_reconciliation_status": "unmatched_invoice",
+    "expected_fields": {
+      "invoice_number": "INV-2026-005",
+      "invoice_date": "2026-12-12",
+      "supplier_name": "SwiftRide Logistics",
+      "currency": "PKR",
+      "total_amount": 9850.0,
+      "tax_amount": 850.0,
+      "payment_information": {
+        "method": "Online Payment",
+        "status": "Pending",
+        "reference": null
+      }
+    }
+  },
+  {
+    "source_filename": "inv_006_duplicate_a.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "clean_pdf",
+    "expected_category": "Food and supplies",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "INV-2026-006",
+      "invoice_date": "2026-12-13",
+      "supplier_name": "City Brew Supplies",
+      "currency": "PKR",
+      "total_amount": 4500.0,
+      "tax_amount": 250.0,
+      "payment_information": {
+        "method": "Card",
+        "status": "Paid",
+        "reference": "TXN-88931"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_007_duplicate_copy.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "edge_case",
+    "expected_category": "Food and supplies",
+    "expected_reconciliation_status": "duplicate_record",
+    "expected_fields": {
+      "invoice_number": "INV-2026-006",
+      "invoice_date": "2026-12-13",
+      "supplier_name": "City Brew Supplies",
+      "currency": "PKR",
+      "total_amount": 4500.0,
+      "tax_amount": 250.0,
+      "payment_information": {
+        "method": "Card",
+        "status": "Paid",
+        "reference": "TXN-88931"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_008_usd_software.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "clean_pdf",
+    "expected_category": "Other expenses",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "INV-USD-008",
+      "invoice_date": "2026-12-14",
+      "supplier_name": "CloudDesk Software Inc",
+      "currency": "USD",
+      "total_amount": 120.0,
+      "tax_amount": 20.0,
+      "payment_information": {
+        "method": "Credit Card",
+        "status": "Paid",
+        "reference": "TXN-88940"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_009_no_tax.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "edge_case",
+    "expected_category": "Office expenses",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "INV-2026-009",
+      "invoice_date": "2026-12-14",
+      "supplier_name": "BrightSpark Electricians",
+      "currency": "PKR",
+      "total_amount": 7200.0,
+      "tax_amount": null,
+      "payment_information": {
+        "method": "Cash",
+        "status": "Paid",
+        "reference": null
+      }
+    }
+  },
+  {
+    "source_filename": "inv_010_missing_payment.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "edge_case",
+    "expected_category": "Office expenses",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "INV-2026-010",
+      "invoice_date": "2026-12-15",
+      "supplier_name": "PakPrint Solutions",
+      "currency": "PKR",
+      "total_amount": 5500.0,
+      "tax_amount": 500.0,
+      "payment_information": {
+        "method": null,
+        "status": null,
+        "reference": null
+      }
+    }
+  },
+  {
+    "source_filename": "inv_011_alt_date_format.pdf",
+    "file_type": "pdf",
+    "expected_extraction_method": "pymupdf",
+    "difficulty": "edge_case",
+    "expected_category": "Transportation",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "2026-011",
+      "invoice_date": "2026-12-15",
+      "supplier_name": "Apex Fuel Station",
+      "currency": "PKR",
+      "total_amount": 14300.0,
+      "tax_amount": 1300.0,
+      "payment_information": {
+        "method": "Debit Card",
+        "status": "Paid",
+        "reference": "TXN-88952"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_012_img_clean.png",
+    "file_type": "png",
+    "expected_extraction_method": "tesseract",
+    "difficulty": "clean_image",
+    "expected_category": "Food and supplies",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "INV-2026-012",
+      "invoice_date": "2026-12-16",
+      "supplier_name": "FreshMart Wholesale",
+      "currency": "PKR",
+      "total_amount": 11200.0,
+      "tax_amount": 700.0,
+      "payment_information": {
+        "method": "Bank Transfer",
+        "status": "Paid",
+        "reference": "TXN-88955"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_013_img_receipt.jpg",
+    "file_type": "jpg",
+    "expected_extraction_method": "tesseract",
+    "difficulty": "clean_image",
+    "expected_category": "Food and supplies",
+    "expected_reconciliation_status": "unmatched_invoice",
+    "expected_fields": {
+      "invoice_number": "RCP-4021",
+      "invoice_date": "2026-12-16",
+      "supplier_name": "QuickCafe Supplies",
+      "currency": "PKR",
+      "total_amount": 2850.0,
+      "tax_amount": 150.0,
+      "payment_information": {
+        "method": "Cash",
+        "status": "Paid",
+        "reference": null
+      }
+    }
+  },
+  {
+    "source_filename": "inv_014_img_equipment.png",
+    "file_type": "png",
+    "expected_extraction_method": "tesseract",
+    "difficulty": "clean_image",
+    "expected_category": "Equipment",
+    "expected_reconciliation_status": "amount_mismatch",
+    "expected_fields": {
+      "invoice_number": "INV-2026-014",
+      "invoice_date": "2026-12-17",
+      "supplier_name": "Nova Tech Displays",
+      "currency": "PKR",
+      "total_amount": 48000.0,
+      "tax_amount": 4000.0,
+      "payment_information": {
+        "method": "Bank Transfer",
+        "status": "Paid",
+        "reference": "TXN-88961"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_015_img_transport.jpg",
+    "file_type": "jpg",
+    "expected_extraction_method": "tesseract",
+    "difficulty": "clean_image",
+    "expected_category": "Transportation",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "INV-2026-015",
+      "invoice_date": "2026-12-17",
+      "supplier_name": "Express Courier Co",
+      "currency": "PKR",
+      "total_amount": 3600.0,
+      "tax_amount": 300.0,
+      "payment_information": {
+        "method": "Online Transfer",
+        "status": "Paid",
+        "reference": "TXN-88966"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_016_scan_tilted.png",
+    "file_type": "png",
+    "expected_extraction_method": "tesseract",
+    "difficulty": "noisy_scan",
+    "expected_category": "Office expenses",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": "INV-2026-016",
+      "invoice_date": "2026-12-18",
+      "supplier_name": "Summit Paper Mills",
+      "currency": "PKR",
+      "total_amount": 18900.0,
+      "tax_amount": 900.0,
+      "payment_information": {
+        "method": "Bank Transfer",
+        "status": "Paid",
+        "reference": "TXN-88970"
+      }
+    }
+  },
+  {
+    "source_filename": "inv_017_scan_blurry.jpg",
+    "file_type": "jpg",
+    "expected_extraction_method": "tesseract",
+    "difficulty": "noisy_scan",
+    "expected_category": "Other expenses",
+    "expected_reconciliation_status": "missing_transaction",
+    "expected_fields": {
+      "invoice_number": "INV-2026-017",
+      "invoice_date": "2026-12-18",
+      "supplier_name": "Delta Maintenance Services",
+      "currency": "PKR",
+      "total_amount": 6750.0,
+      "tax_amount": 250.0,
+      "payment_information": {
+        "method": "Cheque",
+        "status": "Pending",
+        "reference": null
+      }
+    }
+  },
+  {
+    "source_filename": "inv_018_scan_partial.png",
+    "file_type": "png",
+    "expected_extraction_method": "tesseract",
+    "difficulty": "noisy_scan",
+    "expected_category": "Food and supplies",
+    "expected_reconciliation_status": "matched",
+    "expected_fields": {
+      "invoice_number": null,
+      "invoice_date": "2026-12-19",
+      "supplier_name": "Urban Pantry Ltd",
+      "currency": "PKR",
+      "total_amount": 3100.0,
+      "tax_amount": null,
+      "payment_information": {
+        "method": null,
+        "status": null,
+        "reference": null
+      }
+    }
+  }
+]
