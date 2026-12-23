@@ -1,0 +1,26 @@
+transaction_id,expected_category,expected_status,linked_invoice
+TXN-88912,Office expenses,matched,inv_001_clean_office.pdf
+TXN-88915,Food and supplies,matched,inv_002_clean_food.pdf
+TXN-88920,Equipment,matched,inv_003_clean_equipment.pdf
+TXN-88924,Office expenses,amount_mismatch,inv_004_amount_mismatch.pdf
+TXN-88931,Food and supplies,matched,inv_006_duplicate_a.pdf
+TXN-88940,Other expenses,matched,inv_008_usd_software.pdf
+TXN-88944,Office expenses,matched,inv_009_no_tax.pdf
+TXN-88949,Office expenses,matched,inv_010_missing_payment.pdf
+TXN-88952,Transportation,matched,inv_011_alt_date_format.pdf
+TXN-88955,Food and supplies,matched,inv_012_img_clean.png
+TXN-88961,Equipment,amount_mismatch,inv_014_img_equipment.png
+TXN-88966,Transportation,matched,inv_015_img_transport.jpg
+TXN-88970,Office expenses,matched,inv_016_scan_tilted.png
+TXN-88974,Food and supplies,matched,inv_018_scan_partial.png
+TXN-88975,Food and supplies,duplicate_record,inv_012_img_clean.png
+TXN-88901,Income,income,
+TXN-88905,Income,income,
+TXN-88908,Office expenses,no_invoice,
+TXN-88909,Transportation,no_invoice,
+TXN-88910,Food and supplies,no_invoice,
+TXN-88911,Equipment,no_invoice,
+TXN-88918,Transportation,no_invoice,
+TXN-88935,Food and supplies,no_invoice,
+TXN-88958,Office expenses,no_invoice,
+TXN-88978,Income,income,
