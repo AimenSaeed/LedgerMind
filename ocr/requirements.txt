@@ -1,0 +1,9 @@
+# LedgerMind OCR module dependencies
+# System requirement: Tesseract OCR binary must also be installed on the machine.
+#   Windows: winget install --id UB-Mannheim.TesseractOCR --exact
+#   Ubuntu/Debian: sudo apt-get install -y tesseract-ocr
+#   macOS: brew install tesseract
+
+pymupdf>=1.24,<2.0
+pytesseract>=0.3.10,<1.0
+Pillow>=10.0
