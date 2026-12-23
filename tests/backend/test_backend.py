@@ -5,14 +5,18 @@ from __future__ import annotations
 import csv
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from backend.categorizer import categorize_transaction
 from backend.database import get_connection, init_db
 from backend.matcher import reconcile_records
 
-ROOT = Path(__file__).resolve().parent.parent.parent
 BANK_CSV = ROOT / "data" / "sample_bank_statements" / "bank_statement_dec_2026.csv"
 LABELS_CSV = ROOT / "data" / "expected_outputs" / "bank_transactions_labels.csv"
 GROUND_TRUTH_JSON = ROOT / "data" / "expected_outputs" / "invoices_ground_truth.json"
