@@ -1,221 +1,239 @@
 """Invoice OCR extractor matching the LedgerMind Shared Data Contract (ROLE-GUIDES.md).
 
-Routes text-based PDFs to PyMuPDF and images/scanned files to Tesseract OCR.
-Always returns a contract-compliant dict; missing/unreadable fields are returned
-as None with warnings and needs_review=True (never raises on bad input).
+Wires together:
+- `ocr.reader`  -> digital PDF (PyMuPDF), image (Tesseract), or scanned PDF (hybrid)
+- `ocr.parser`  -> strict field extraction & normalization (handles same- & split-line)
+- Validator     -> real confidence scores, subtotal/tax/total sanity checks, warnings
+
+Public API (compatible with FastAPI backend in `backend/ocr_adapter.py`):
+- `extract_invoice(file_path)` -> dict
+- `extract_invoice_bytes(content, filename)` -> dict
 """
 
 from __future__ import annotations
 
-import re
-import shutil
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-WINDOWS_TESSERACT_CANDIDATES = (
-    Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
-    Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+from ocr.parser import ParsedInvoice, parse_invoice_with_meta
+from ocr.reader import (
+    LOW_OCR_CONFIDENCE_THRESHOLD,
+    SUPPORTED_EXTENSIONS,
+    DocumentReadResult,
+    read_invoice,
+    read_invoice_bytes,
 )
 
-DATE_FORMATS = (
-    "%Y-%m-%d",
-    "%d-%m-%Y",
-    "%d/%m/%Y",
-    "%m/%d/%Y",
-    "%d %b %Y",
-    "%d %B %Y",
-    "%b %d, %Y",
-    "%B %d, %Y",
-)
+KEY_REQUIRED_FIELDS = ("invoice_number", "invoice_date", "supplier_name", "total_amount")
+AMOUNT_TOLERANCE = 0.05
 
 
-def _find_tesseract() -> str | None:
-    on_path = shutil.which("tesseract")
-    if on_path:
-        return on_path
-    for candidate in WINDOWS_TESSERACT_CANDIDATES:
-        if candidate.exists():
-            return str(candidate)
-    return None
-
-
-def _detect_file_type(path: Path) -> str:
-    ext = path.suffix.lower().lstrip(".")
+def _infer_file_type(filename: str) -> str:
+    ext = Path(filename).suffix.lower().lstrip(".")
     if ext in {"pdf", "png", "jpg", "jpeg"}:
         return ext
     return "pdf"
 
 
-def _extract_text_pdf(path: Path) -> tuple[str, list[str]]:
-    warnings: list[str] = []
-    try:
-        import pymupdf  # type: ignore[import-not-found]
-    except Exception as exc:
-        return "", [f"PyMuPDF not available: {exc}"]
-
-    try:
-        with pymupdf.open(str(path)) as doc:
-            text = "\n".join(page.get_text("text") for page in doc).strip()
-        return text, warnings
-    except Exception as exc:
-        return "", [f"Failed to read PDF with PyMuPDF: {exc}"]
-
-
-def _extract_text_image(path: Path) -> tuple[str, list[str]]:
-    warnings: list[str] = []
-    try:
-        import pytesseract  # type: ignore[import-not-found]
-        from PIL import Image  # type: ignore[import-not-found]
-    except Exception as exc:
-        return "", [f"pytesseract or Pillow not available: {exc}"]
-
-    tess_path = _find_tesseract()
-    if not tess_path:
-        return "", ["Tesseract OCR binary not found on this machine."]
-
-    try:
-        pytesseract.pytesseract.tesseract_cmd = tess_path
-        with Image.open(path) as img:
-            text = pytesseract.image_to_string(img).strip()
-        return text, warnings
-    except Exception as exc:
-        return "", [f"Failed to run Tesseract OCR: {exc}"]
-
-
-def _parse_amount(raw: str | None) -> float | None:
-    if not raw:
-        return None
-    cleaned = re.sub(r"[^0-9.]", "", raw.replace(",", ""))
-    try:
-        return round(float(cleaned), 2) if cleaned else None
-    except ValueError:
-        return None
-
-
-def _parse_date(raw: str | None) -> str | None:
-    if not raw:
-        return None
-    candidate = raw.strip()
-    for fmt in DATE_FORMATS:
-        try:
-            return datetime.strptime(candidate, fmt).strftime("%Y-%m-%d")
-        except ValueError:
-            continue
-    return None
-
-
-def _search(pattern: str, text: str) -> str | None:
-    match = re.search(pattern, text, flags=re.IGNORECASE | re.MULTILINE)
-    return match.group(1).strip() if match else None
-
-
-def _parse_fields(text: str) -> dict[str, Any]:
-    invoice_number = _search(
-        r"(?:invoice|bill|receipt)\s*(?:no\.?|number|#)?\s*[:\-]\s*([A-Z0-9][A-Z0-9\-/]+)",
-        text,
-    )
-    raw_date = _search(
-        r"(?:invoice\s*date|date)\s*[:\-]\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/\-]\d{1,2}[/\-]\d{4}|\d{1,2}\s+[A-Za-z]+\s+\d{4}|[A-Za-z]+\s+\d{1,2},\s+\d{4})",
-        text,
-    )
-    invoice_date = _parse_date(raw_date)
-    supplier_name = _search(
-        r"(?:supplier|vendor|from)\s*[:\-]\s*([^\n\r]+)",
-        text,
-    )
-    if not supplier_name:
-        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-        if lines:
-            supplier_name = lines[0][:80]
-
-    currency = "USD" if re.search(r"\bUSD\b|\$", text) else "PKR"
-    raw_total = _search(
-        r"(?:grand\s*total|total\s*amount|total)\s*[:\-]?\s*(?:PKR|Rs\.?|USD|\$)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)",
-        text,
-    )
-    raw_tax = _search(
-        r"(?:tax\s*amount|vat|gst|tax)\s*[:\-]?\s*(?:PKR|Rs\.?|USD|\$)?\s*([0-9][0-9,]*(?:\.\d{1,2})?)",
-        text,
-    )
-    total_amount = _parse_amount(raw_total)
-    tax_amount = _parse_amount(raw_tax)
-
-    method = _search(r"(?:payment\s*method|method|paid\s*via)\s*[:\-]\s*([^\n\r]+)", text)
-    status = _search(r"(?:payment\s*status|status)\s*[:\-]\s*(Paid|Pending|Unpaid|Partial)", text)
-    reference = _search(r"(?:reference|ref\.?|txn(?:\s*id)?)\s*[:\-]\s*([A-Z0-9\-]+)", text)
-
+def _empty_fields() -> dict[str, Any]:
     return {
-        "invoice_number": invoice_number,
-        "invoice_date": invoice_date,
-        "supplier_name": supplier_name,
-        "currency": currency,
-        "total_amount": total_amount,
-        "tax_amount": tax_amount,
+        "invoice_number": None,
+        "invoice_date": None,
+        "supplier_name": None,
+        "currency": None,
+        "total_amount": None,
+        "tax_amount": None,
         "payment_information": {
-            "method": method,
-            "status": status.title() if status else None,
-            "reference": reference,
+            "method": None,
+            "status": None,
+            "reference": None,
         },
     }
 
 
-def extract_invoice(file_path: str | Path) -> dict[str, Any]:
-    """Extract structured invoice fields matching ROLE-GUIDES.md Data Contract."""
-    path = Path(file_path)
-    file_type = _detect_file_type(path)
-    method = "pymupdf" if file_type == "pdf" else "tesseract"
-    warnings: list[str] = []
+def _zero_confidence() -> dict[str, float]:
+    return {
+        "invoice_number": 0.0,
+        "invoice_date": 0.0,
+        "supplier_name": 0.0,
+        "total_amount": 0.0,
+        "tax_amount": 0.0,
+        "payment_information": 0.0,
+        "overall": 0.0,
+    }
 
-    if not path.exists():
-        warnings.append(f"File not found: {path.name}")
-        text = ""
-    elif file_type == "pdf":
-        text, extract_warnings = _extract_text_pdf(path)
-        warnings.extend(extract_warnings)
+
+def _build_error_response(filename: str, message: str) -> dict[str, Any]:
+    file_type = _infer_file_type(filename)
+    return {
+        "source_filename": Path(filename).name,
+        "file_type": file_type,
+        "extraction_method": "pymupdf" if file_type == "pdf" else "tesseract",
+        **_empty_fields(),
+        "confidence": _zero_confidence(),
+        "needs_review": True,
+        "warnings": [message],
+    }
+
+
+def _validate_amounts(parsed: ParsedInvoice, warnings: list[str]) -> bool:
+    """Check internal arithmetic consistency; returns True if an inconsistency is found."""
+    fields = parsed.fields
+    total = fields.get("total_amount")
+    tax = fields.get("tax_amount")
+    subtotal = parsed.subtotal
+    has_issue = False
+
+    if total is not None and total < 0:
+        warnings.append(f"Extracted total_amount ({total}) is negative; please verify.")
+        has_issue = True
+
+    if tax is not None and tax < 0:
+        warnings.append(f"Extracted tax_amount ({tax}) is negative; please verify.")
+        has_issue = True
+
+    if total is not None and tax is not None and tax > total:
+        warnings.append(
+            f"Extracted tax_amount ({tax:.2f}) exceeds total_amount ({total:.2f}); please verify."
+        )
+        has_issue = True
+
+    if subtotal is not None and total is not None:
+        expected_total = subtotal + (tax or 0.0)
+        if abs(expected_total - total) > AMOUNT_TOLERANCE:
+            warnings.append(
+                f"Subtotal ({subtotal:.2f}) + tax ({(tax or 0.0):.2f}) does not equal "
+                f"total ({total:.2f}); please verify."
+            )
+            has_issue = True
+
+    return has_issue
+
+
+def _compute_confidence(
+    read_result: DocumentReadResult,
+    parsed: ParsedInvoice,
+    amount_issue: bool,
+) -> dict[str, float]:
+    """Compute honest per-field and overall confidence scores in [0.0, 1.0]."""
+    fields = parsed.fields
+    if read_result.extraction_method == "pymupdf":
+        base = 0.96
     else:
-        text, extract_warnings = _extract_text_image(path)
-        warnings.extend(extract_warnings)
+        raw_conf = read_result.ocr_confidence if read_result.ocr_confidence is not None else 0.75
+        base = max(0.0, min(0.95, raw_conf))
 
-    fields = _parse_fields(text) if text else {
-        "invoice_number": None,
-        "invoice_date": None,
-        "supplier_name": None,
-        "currency": "PKR",
-        "total_amount": None,
-        "tax_amount": None,
-        "payment_information": {"method": None, "status": None, "reference": None},
-    }
+    def _clamp(value: float) -> float:
+        return round(max(0.0, min(1.0, value)), 2)
 
-    if not text and not warnings:
-        warnings.append("No readable text extracted from document.")
+    pay = fields["payment_information"]
+    present_pay_parts = sum(1 for v in pay.values() if v)
+    pay_score = (base * (0.65 + 0.1 * present_pay_parts)) if present_pay_parts else 0.0
 
-    base_score = 0.9 if method == "pymupdf" else 0.78
-    confidence = {
-        "invoice_number": base_score if fields["invoice_number"] else 0.0,
-        "invoice_date": base_score if fields["invoice_date"] else 0.0,
-        "supplier_name": (base_score - 0.05) if fields["supplier_name"] else 0.0,
-        "total_amount": base_score if fields["total_amount"] is not None else 0.0,
-        "tax_amount": (base_score - 0.05) if fields["tax_amount"] is not None else 0.0,
-        "payment_information": (
-            (base_score - 0.08)
-            if any(fields["payment_information"].values())
-            else 0.0
-        ),
-    }
-    confidence["overall"] = round(sum(confidence.values()) / len(confidence), 2)
+    supplier_score = (
+        base if parsed.supplier_from_label else base * 0.78
+    ) if fields["supplier_name"] else 0.0
 
-    key_missing = any(
-        fields[k] is None for k in ("invoice_number", "invoice_date", "supplier_name", "total_amount")
+    total_score = (
+        (base * 0.65 if amount_issue else base)
+        if fields["total_amount"] is not None
+        else 0.0
     )
-    needs_review = bool(key_missing or confidence["overall"] < 0.75 or warnings)
+
+    scores: dict[str, float] = {
+        "invoice_number": _clamp(base if fields["invoice_number"] else 0.0),
+        "invoice_date": _clamp(base if fields["invoice_date"] else 0.0),
+        "supplier_name": _clamp(supplier_score),
+        "total_amount": _clamp(total_score),
+        "tax_amount": _clamp(base * 0.96 if fields["tax_amount"] is not None else 0.0),
+        "payment_information": _clamp(pay_score),
+    }
+
+    # Weight overall confidence toward core invoice fields (missing optional tax shouldn't tank a clean invoice)
+    weighted = (
+        scores["invoice_number"] * 0.22
+        + scores["invoice_date"] * 0.20
+        + scores["supplier_name"] * 0.20
+        + scores["total_amount"] * 0.24
+        + scores["tax_amount"] * 0.07
+        + scores["payment_information"] * 0.07
+    )
+    scores["overall"] = _clamp(weighted)
+    return scores
+
+
+def _build_contract_output(read_result: DocumentReadResult) -> dict[str, Any]:
+    warnings = list(read_result.warnings)
+
+    if not read_result.text.strip():
+        if not warnings:
+            warnings.append("No readable text extracted from document.")
+        return {
+            "source_filename": read_result.source_filename,
+            "file_type": read_result.file_type,
+            "extraction_method": read_result.extraction_method,
+            **_empty_fields(),
+            "confidence": _zero_confidence(),
+            "needs_review": True,
+            "warnings": warnings,
+        }
+
+    parsed = parse_invoice_with_meta(read_result.text)
+    fields = parsed.fields
+
+    for key in KEY_REQUIRED_FIELDS:
+        if fields.get(key) is None:
+            warnings.append(f"Could not extract required field '{key}'; please enter manually.")
+
+    amount_issue = _validate_amounts(parsed, warnings)
+    confidence = _compute_confidence(read_result, parsed, amount_issue)
+
+    key_missing = any(fields.get(k) is None for k in KEY_REQUIRED_FIELDS)
+    low_conf = confidence["overall"] < LOW_OCR_CONFIDENCE_THRESHOLD
+    needs_review = bool(key_missing or low_conf or amount_issue or warnings)
 
     return {
-        "source_filename": path.name,
-        "file_type": file_type,
-        "extraction_method": method,
+        "source_filename": read_result.source_filename,
+        "file_type": read_result.file_type,
+        "extraction_method": read_result.extraction_method,
         **fields,
         "confidence": confidence,
         "needs_review": needs_review,
         "warnings": warnings,
     }
+
+
+def extract_invoice_bytes(content: bytes, filename: str) -> dict[str, Any]:
+    """Extract structured invoice fields from raw bytes (ideal for FastAPI UploadFile).
+
+    Always returns a contract-compliant dict and never raises on bad input.
+    """
+    try:
+        read_result = read_invoice_bytes(content, filename)
+    except Exception as exc:
+        return _build_error_response(filename, f"Could not read invoice '{Path(filename).name}': {exc}")
+    return _build_contract_output(read_result)
+
+
+def extract_invoice(file_path: str | Path) -> dict[str, Any]:
+    """Extract structured invoice fields from a file path matching ROLE-GUIDES.md.
+
+    Always returns a contract-compliant dict and never raises on bad input.
+    """
+    path = Path(file_path)
+    if not path.exists() or not path.is_file():
+        return _build_error_response(path.name, f"File not found: {path.name}")
+
+    ext = path.suffix.lower()
+    if ext not in SUPPORTED_EXTENSIONS:
+        allowed = ", ".join(sorted(SUPPORTED_EXTENSIONS))
+        return _build_error_response(
+            path.name,
+            f"Unsupported file type '{ext or '(none)'}'. Supported: {allowed}.",
+        )
+
+    try:
+        read_result = read_invoice(path)
+    except Exception as exc:
+        return _build_error_response(path.name, f"Could not read invoice '{path.name}': {exc}")
+    return _build_contract_output(read_result)
