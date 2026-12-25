@@ -3,7 +3,10 @@ const view = document.getElementById("view");
 const $ = (s, el = view) => el.querySelector(s);
 const $$ = (s, el = view) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const money = n => (n < 0 ? "−" : "") + "Rs " + Math.round(Math.abs(n)).toLocaleString("en-PK");
+const money = (n, currency = "PKR") => {
+  const sym = currency && currency !== "PKR" ? currency + " " : "Rs ";
+  return (n < 0 ? "−" : "") + sym + Math.round(Math.abs(n)).toLocaleString("en-PK");
+};
 const day = d => new Date(d + "T00:00:00").toLocaleDateString("en-GB", {day:"2-digit", month:"short", year:"numeric"});
 const icon = n => `<i data-lucide="${n}" aria-hidden="true"></i>`;
 const icons = () => window.lucide && lucide.createIcons();
@@ -12,8 +15,61 @@ let state, matches, alerts;
 let txFilter = { q:"", cat:"", sort:"date", dir:-1 };
 let matchTab = "all";
 
-/* ---------- Matching and discrepancy rules (demo; backend replaces this) ---------- */
+/* ---------- Matching and discrepancy rules (uses FastAPI /api/reconcile when live) ---------- */
 function analyse() {
+  if (Array.isArray(state.reconciliation)) {
+    const invById = new Map(state.invoices.map(i => [String(i.id), i]));
+    const txById = new Map(state.transactions.map(t => [String(t.id), t]));
+    const statusMap = {
+      matched: "matched",
+      amount_mismatch: "amount",
+      missing_transaction: "missing",
+      unmatched_invoice: "missing",
+      duplicate_record: "duplicate",
+    };
+
+    matches = state.reconciliation.map(r => {
+      const uiStatus = statusMap[r.status] || "missing";
+      const inv = r.invoice_id != null ? invById.get(String(r.invoice_id)) : null;
+      const tx = r.transaction_id ? txById.get(String(r.transaction_id)) : null;
+      const decisionKey = inv ? inv.id : `tx:${r.transaction_id || r.id}`;
+      const displayInv = inv || {
+        id: decisionKey,
+        invoice_number: r.invoice_number || "Bank record",
+        invoice_date: tx ? tx.date : "",
+        supplier_name: tx ? tx.description : (r.source_filename || "Unknown record"),
+        total_amount: tx ? Math.abs(tx.amount) : 0,
+        currency: "PKR",
+      };
+      return {
+        inv: displayInv,
+        tx,
+        status: uiStatus,
+        backendStatus: r.status,
+        message: r.message || "",
+        isBankOnly: !inv,
+      };
+    });
+
+    matches.forEach(m => {
+      const d = state.decisions[m.inv.id];
+      if (!m.isBankOnly && d === "confirmed") m.status = "matched";
+      if (!m.isBankOnly && d === "rejected") m.status = "missing", m.tx = null;
+    });
+
+    alerts = matches.filter(m => m.status !== "matched").map(m => {
+      const i = m.inv;
+      const info = {
+        amount: ["Amount does not match", m.message || `${i.supplier_name}: invoice and bank amounts differ — needs manual review.`, "high", "circle-alert"],
+        missing: [m.backendStatus === "missing_transaction" ? "Expected transaction missing" : "No bank transaction found", m.message || `${i.supplier_name}: ${i.invoice_number} — needs manual review.`, "medium", "search-x"],
+        duplicate: ["Possible duplicate record", m.message || `${i.supplier_name}: possible duplicate — needs manual review.`, "medium", "copy"],
+      }[m.status];
+      return { id: `${m.status}:${i.id}:${m.tx ? m.tx.id : "none"}`, title: info[0], text: info[1], level: info[2], icon: info[3] };
+    }).filter(a => !state.reviewed.includes(a.id));
+    return;
+  }
+
+  // Offline / mock fallback matcher
   const used = new Set(), seen = new Map();
   const norm = s => s.toLowerCase().trim();
   const near = (a, b) => Math.abs(new Date(a) - new Date(b)) <= 7 * 864e5;
@@ -36,8 +92,8 @@ function analyse() {
   alerts = matches.filter(m => m.status !== "matched").map(m => {
     const i = m.inv;
     const info = {
-      amount: ["Amount does not match", m.tx && `${i.supplier_name}: invoice ${money(i.total_amount)}, bank ${money(-m.tx.amount)}. Difference ${money(Math.abs(Math.abs(m.tx.amount) - i.total_amount))}.`, "high", "circle-alert"],
-      missing: ["No bank transaction found", `${i.supplier_name}: ${i.invoice_number} for ${money(i.total_amount)} has no matching payment within 7 days.`, "medium", "search-x"],
+      amount: ["Amount does not match", m.tx && `${i.supplier_name}: invoice ${money(i.total_amount, i.currency)}, bank ${money(-m.tx.amount, i.currency)}. Difference ${money(Math.abs(Math.abs(m.tx.amount) - i.total_amount), i.currency)}.`, "high", "circle-alert"],
+      missing: ["No bank transaction found", `${i.supplier_name}: ${i.invoice_number} for ${money(i.total_amount, i.currency)} has no matching payment within 7 days.`, "medium", "search-x"],
       duplicate: ["Possible duplicate invoice", `${i.supplier_name}: ${i.invoice_number} was uploaded more than once.`, "medium", "copy"]
     }[m.status];
     return { id:`${m.status}:${i.id}`, title:info[0], text:info[1], level:info[2], icon:info[3] };
@@ -209,10 +265,10 @@ const pages = {
     view.innerHTML = `<div class="stack">
       <div class="tabs" role="group" aria-label="Filter matches">${[["all","All"],["matched","Matched"],["review","Needs review"]].map(([k,l]) => `<button class="btn sm" data-tab="${k}" aria-pressed="${matchTab===k}">${l}</button>`).join("")}</div>
       ${list.map(m => `<article class="panel pair">
-        <div><h3>${esc(m.inv.supplier_name)}</h3><span class="muted">${esc(m.inv.invoice_number)}, ${day(m.inv.invoice_date)}</span><div class="num"><b>${money(m.inv.total_amount)}</b></div></div>
+        <div><h3>${esc(m.inv.supplier_name)}</h3><span class="muted">${esc(m.inv.invoice_number)}${m.inv.invoice_date ? `, ${day(m.inv.invoice_date)}` : ""}</span><div class="num"><b>${money(m.inv.total_amount, m.inv.currency)}</b></div></div>
         <div class="link">${tag(m.status)}</div>
-        <div>${m.tx ? `<h3>${esc(m.tx.description)}</h3><span class="muted">Bank record, ${day(m.tx.date)}</span><div class="num"><b>${money(-m.tx.amount)}</b></div>` : `<span class="muted">No bank record linked</span>`}</div>
-        <div class="actions">${m.tx && !state.decisions[m.inv.id] ? `
+        <div>${m.tx ? `<h3>${esc(m.tx.description)}</h3><span class="muted">Bank record, ${day(m.tx.date)}</span><div class="num"><b>${money(-m.tx.amount, m.inv.currency)}</b></div>` : `<span class="muted">No bank record linked</span>`}</div>
+        <div class="actions">${m.tx && !m.isBankOnly && !state.decisions[m.inv.id] ? `
           <button class="btn sm" data-id="${esc(m.inv.id)}" data-d="confirmed">${icon("check")}Confirm</button>
           <button class="btn sm" data-id="${esc(m.inv.id)}" data-d="rejected">${icon("x")}Reject</button>` : state.decisions[m.inv.id] ? `<span class="muted">You ${esc(state.decisions[m.inv.id])} this</span>` : ""}</div>
       </article>`).join("") || `<p class="panel empty">No invoices in this view.</p>`}</div>`;
@@ -266,16 +322,31 @@ function handleFile(file) {
     try { d = await API.extractInvoice(file); }
     catch (e) { out.innerHTML = ""; throw e; }
     if (!out.isConnected) return;
-    const field = (name, label, type="text") => `<label>${label}<input name="${name}" type="${type}" value="${esc(d[name])}" ${type==="number"?'step="0.01" min="0"':""}></label>`;
-    out.innerHTML = `${CONFIG.USE_MOCK ? `<div class="notice">${icon("info")}<span>Demo mode: these are sample values, not read from your file. Real values will come from the OCR backend.</span></div>` : `<p class="muted" style="margin:14px 0">Check every field before saving.</p>`}
+    const confPct = d.confidence && typeof d.confidence.overall === "number"
+      ? `${Math.round(d.confidence.overall * 100)}%`
+      : null;
+    const reviewBanner = d.needs_review || (d.warnings && d.warnings.length)
+      ? `<div class="notice">${icon("triangle-alert")}<span><b>Needs manual review${confPct ? ` (OCR confidence ${confPct})` : ""}:</b> ${esc((d.warnings || []).join(" ") || "Please verify extracted fields before saving.")}</span></div>`
+      : (CONFIG.USE_MOCK
+        ? `<div class="notice">${icon("info")}<span>Demo mode: these are sample values, not read from your file. Real values will come from the OCR backend.</span></div>`
+        : `<p class="muted" style="margin:14px 0">Extracted from <b>${esc(d.source_filename || file.name)}</b>${confPct ? ` • OCR confidence ${confPct}` : ""}. Check every field before saving.</p>`);
+    const curLabel = d.currency || "PKR";
+    const safeVal = v => (v === "—" ? "" : v);
+    const field = (name, label, type="text") => `<label>${label}<input name="${name}" type="${type}" value="${esc(safeVal(d[name]))}" ${type==="number"?'step="0.01" min="0"':""}></label>`;
+    out.innerHTML = `${reviewBanner}
       <form id="invForm" class="form-grid" novalidate>
         ${field("invoice_number","Invoice number")}${field("invoice_date","Invoice date","date")}
         ${field("supplier_name","Supplier name")}${field("payment_info","Payment information")}
-        ${field("total_amount","Total amount (Rs)","number")}${field("tax_amount","Tax amount (Rs)","number")}
+        ${field("total_amount",`Total amount (${curLabel})`,"number")}${field("tax_amount",`Tax amount (${curLabel})`,"number")}
         <span class="field-error" id="invError" role="alert" style="grid-column:1/-1"></span>
         <div class="form-actions"><button class="btn primary">${icon("save")}Save invoice</button><button type="button" class="btn" id="cancel">Discard</button></div></form>`;
     icons();
-    $("#cancel").onclick = () => render();
+    $("#cancel").onclick = () => run(async () => {
+      await API.deleteInvoice(d.id);
+      await refresh();
+      render();
+      toast("Upload discarded");
+    });
     $("#invForm").onsubmit = e => {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(e.target));
@@ -288,7 +359,12 @@ function handleFile(file) {
       $$("input", e.target).forEach(i => i.removeAttribute("aria-invalid"));
       if (problem) { $("#invError").textContent = problem[1]; const i = e.target.elements[problem[0]]; i.setAttribute("aria-invalid","true"); i.focus(); return; }
       e.submitter && (e.submitter.disabled = true);
-      run(async () => { await API.saveInvoice(v); await refresh(); render(); toast("Invoice saved"); });
+      run(async () => {
+        await API.saveInvoice({ ...v, id: d.id, currency: d.currency || "PKR" });
+        await refresh();
+        render();
+        toast("Invoice saved");
+      });
     };
   });
 }

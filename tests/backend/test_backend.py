@@ -38,7 +38,11 @@ def test_categorizer_sample_accuracy() -> None:
         expected = {r["transaction_id"]: r["expected_category"] for r in csv.DictReader(f)}
 
     correct = sum(1 for t in txns if t["category"] == expected[t["transaction_id"]])
-    assert correct >= 24, f"Expected at least 24/25 correct, got {correct}/{len(txns)}"
+    assert correct == len(txns), f"Expected {len(txns)}/{len(txns)} correct, got {correct}/{len(txns)}"
+
+
+def test_categorizer_clouddesk_not_substring_desk() -> None:
+    assert categorize_transaction("CARD CLOUDDESK SOFTWARE INC", "debit") == "Other expenses"
 
 
 def test_categorizer_credit_is_income() -> None:

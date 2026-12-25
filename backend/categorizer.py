@@ -97,7 +97,7 @@ def _normalize(text: str) -> str:
 def _keyword_fallback(text: str) -> str:
     cleaned = _normalize(text)
     for category, keywords in KEYWORD_RULES:
-        if any(keyword in cleaned for keyword in keywords):
+        if any(re.search(rf"\b{re.escape(keyword)}s?\b", cleaned) for keyword in keywords):
             return category
     return "Other expenses"
 

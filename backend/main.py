@@ -155,6 +155,17 @@ def update_invoice(invoice_id: int, payload: InvoiceUpdate) -> dict[str, Any]:
     return serialize_invoice(row)
 
 
+@app.delete("/api/invoices/{invoice_id}", response_model=dict[str, Any])
+def delete_invoice(invoice_id: int) -> dict[str, Any]:
+    with get_connection() as conn:
+        existing = conn.execute("SELECT id FROM invoices WHERE id = ?", (invoice_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found.")
+        conn.execute("DELETE FROM reconciliation_results WHERE invoice_id = ?", (invoice_id,))
+        conn.execute("DELETE FROM invoices WHERE id = ?", (invoice_id,))
+    return {"deleted": True, "id": invoice_id}
+
+
 @app.post("/api/transactions/upload", response_model=dict[str, Any])
 async def upload_transactions(file: UploadFile = File(...)) -> dict[str, Any]:
     filename = file.filename or ""
@@ -217,6 +228,32 @@ def list_transactions() -> list[dict[str, Any]]:
     with get_connection() as conn:
         rows = conn.execute("SELECT * FROM transactions ORDER BY transaction_date DESC, id DESC").fetchall()
     return [serialize_transaction(r) for r in rows]
+
+
+@app.patch("/api/transactions/{tx_key}/category", response_model=TransactionRecord)
+def update_transaction_category(tx_key: str, payload: dict[str, str]) -> dict[str, Any]:
+    allowed = {
+        "Food and supplies",
+        "Office expenses",
+        "Equipment",
+        "Transportation",
+        "Other expenses",
+        "Income",
+    }
+    category = (payload.get("category") or "").strip()
+    if category not in allowed:
+        raise HTTPException(status_code=400, detail=f"Invalid category '{category}'.")
+
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM transactions WHERE transaction_id = ? OR CAST(id AS TEXT) = ?",
+            (tx_key, tx_key),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail=f"Transaction '{tx_key}' not found.")
+        conn.execute("UPDATE transactions SET category = ? WHERE id = ?", (category, row["id"]))
+        updated = conn.execute("SELECT * FROM transactions WHERE id = ?", (row["id"],)).fetchone()
+    return serialize_transaction(updated)
 
 
 @app.post("/api/reconcile", response_model=list[ReconciliationResult])
