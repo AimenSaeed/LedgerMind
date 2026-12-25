@@ -31,6 +31,8 @@ const API = (() => {
       : [pi.method, pi.status, pi.reference].filter(Boolean).join(" • ") || "—";
     return {
       id: String(inv.id),
+      source_filename: inv.source_filename || "",
+      currency: inv.currency || "PKR",
       invoice_number: inv.invoice_number || "—",
       invoice_date: inv.invoice_date || "",
       supplier_name: inv.supplier_name || "Unknown Supplier",
@@ -68,18 +70,20 @@ const API = (() => {
     async getAll() {
       return tryLive(
         async () => {
-          const [rawInvoices, rawTxns] = await Promise.all([
+          const [rawInvoices, rawTxns, rawReconciliation] = await Promise.all([
             http("/invoices"),
             http("/transactions"),
+            http("/reconcile", { method: "POST" }).catch(() => []),
           ]);
           return {
             invoices: rawInvoices.map(normalizeInvoice),
             transactions: rawTxns.map(normalizeTransaction),
+            reconciliation: Array.isArray(rawReconciliation) ? rawReconciliation : null,
             reviewed: db.reviewed || [],
             decisions: db.decisions || {},
           };
         },
-        () => copy(db)
+        () => ({ ...copy(db), reconciliation: null })
       );
     },
 
@@ -128,6 +132,22 @@ const API = (() => {
       );
     },
 
+    async deleteInvoice(id) {
+      return tryLive(
+        async () => {
+          if (id && /^\d+$/.test(String(id))) {
+            await http("/invoices/" + id, { method: "DELETE" });
+          }
+          db.invoices = db.invoices.filter(i => String(i.id) !== String(id));
+          save();
+        },
+        () => {
+          db.invoices = db.invoices.filter(i => String(i.id) !== String(id));
+          save();
+        }
+      );
+    },
+
     async uploadTransactionsCSV(file) {
       return tryLive(
         async () => {
@@ -171,11 +191,23 @@ const API = (() => {
     },
 
     async setCategory(id, category) {
-      const target = db.transactions.find(t => t.id === id);
-      if (target) {
-        target.category = category;
-        save();
-      }
+      return tryLive(
+        async () => {
+          await http("/transactions/" + encodeURIComponent(id) + "/category", json("PATCH", { category }));
+          const target = db.transactions.find(t => t.id === id);
+          if (target) {
+            target.category = category;
+            save();
+          }
+        },
+        () => {
+          const target = db.transactions.find(t => t.id === id);
+          if (target) {
+            target.category = category;
+            save();
+          }
+        }
+      );
     },
 
     async decide(invoiceId, decision) {

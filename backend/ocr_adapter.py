@@ -69,7 +69,7 @@ def extract_invoice_safe(file_path: Path, original_filename: str) -> dict[str, A
         from ocr.extractor import extract_invoice  # type: ignore[import-not-found]
 
         result = extract_invoice(str(file_path))
-        result.setdefault("source_filename", original_filename)
+        result["source_filename"] = original_filename
         result.setdefault("file_type", _infer_file_type(original_filename))
         result.setdefault("extraction_method", "pymupdf" if result["file_type"] == "pdf" else "tesseract")
         result.setdefault("payment_information", {"method": None, "status": None, "reference": None})
