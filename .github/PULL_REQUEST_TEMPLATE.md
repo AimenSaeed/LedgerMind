@@ -21,8 +21,8 @@
 - [ ] `chore` — Setup, config, dependencies
 
 ## Cross-Module Impact
-- [ ] Changes the Shared Data Contract in [`ROLE-GUIDES.md`](../ROLE-GUIDES.md)?
-  - If **yes**, update `ROLE-GUIDES.md` and `data/expected_outputs/sample_invoice_output.json` in this PR and notify teammates.
+- [ ] Changes the Shared Data Contract in [`docs/ROLE-GUIDES.md`](../docs/ROLE-GUIDES.md)?
+  - If **yes**, update `docs/ROLE-GUIDES.md` and `data/expected_outputs/sample_invoice_output.json` in this PR and notify teammates.
 
 ## How I Tested This
 <!-- Commands run, sample files tested, or UI screenshots / sample JSON output. -->
