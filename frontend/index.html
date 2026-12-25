@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LedgerMind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+
+<aside class="side" id="side">
+  <a class="brand" href="#dashboard"><span class="brand-mark"><i data-lucide="flame"></i></span>LedgerMind</a>
+  <nav id="nav" aria-label="Main">
+    <a href="#dashboard"><i data-lucide="layout-dashboard"></i>Dashboard</a>
+    <a href="#upload"><i data-lucide="file-up"></i>Invoices</a>
+    <a href="#transactions"><i data-lucide="arrow-left-right"></i>Transactions</a>
+    <a href="#matching"><i data-lucide="git-compare-arrows"></i>Matching</a>
+    <a href="#alerts"><i data-lucide="triangle-alert"></i>Alerts <b class="badge" id="alertCount"></b></a>
+    <a href="#reports"><i data-lucide="chart-column"></i>Reports</a>
+  </nav>
+  <p class="side-note" id="modeNote"></p>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<div class="shell">
+  <header class="top">
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="side"><i data-lucide="menu"></i></button>
+    <h1 id="pageTitle">Dashboard</h1>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark theme"><i data-lucide="sun-moon"></i></button>
+      <a class="btn primary" href="#upload" aria-label="Add invoice"><i data-lucide="plus"></i><span>Add invoice</span></a>
+    </div>
+  </header>
+  <main id="view" tabindex="-1"></main>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
