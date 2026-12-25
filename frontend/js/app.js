@@ -197,7 +197,10 @@ const pages = {
       if (!d.date || !d.description || !d.amount) return $("#txError").textContent = "Enter a date, a description and an amount that is not zero.";
       run(async () => { await API.addTransactions([d]); await refresh(); render(); toast("Transaction added"); });
     };
-    $("#csv").onchange = e => importCSV(e.target.files[0]);
+    $("#csv").onchange = e => {
+      importCSV(e.target.files[0]);
+      e.target.value = "";
+    };
     draw();
   }},
 
@@ -309,16 +312,28 @@ function importCSV(file) {
   run(async () => {
     const [head = [], ...body] = parseCSV((await file.text()).replace(/^\uFEFF/, ""));
     const col = n => head.findIndex(h => h.trim().toLowerCase() === n);
+    const hasContractCols = ["transaction_id", "transaction_date", "description", "amount", "type"].every(n => col(n) >= 0);
+
+    if (hasContractCols) {
+      const res = await API.uploadTransactionsCSV(file);
+      await refresh(); render();
+      const inserted = res.inserted ?? res.imported ?? 0;
+      const skipped = res.skipped ?? 0;
+      toast(`${inserted} transactions imported${skipped ? `, ${skipped} skipped (duplicates or invalid)` : ""}`);
+      return;
+    }
+
     const [d, s, a, c] = ["date","description","amount","category"].map(col);
-    if (d < 0 || s < 0 || a < 0) return toast("CSV needs date, description and amount columns", "triangle-alert");
+    if (d < 0 || s < 0 || a < 0) return toast("CSV needs transaction_id,transaction_date,description,amount,type (or date,description,amount)", "triangle-alert");
     const data = body.filter(r => r.some(x => x.trim()));
     const good = data.map(r => ({ date:(r[d]||"").trim(), description:(r[s]||"").trim(), amount:Number((r[a]||"").replace(/,/g,"")),
       category: CATEGORIES.includes(r[c]) ? r[c] : Number((r[a]||"").replace(/,/g,"")) > 0 ? "Income" : "Other expenses" }))
       .filter(t => /^\d{4}-\d{2}-\d{2}$/.test(t.date) && !isNaN(new Date(t.date)) && t.description && t.amount);
     if (!good.length) return toast("No valid rows. Use dates like 2026-12-24", "triangle-alert");
-    await API.addTransactions(good); await refresh(); render();
-    const skipped = data.length - good.length;
-    toast(`${good.length} transactions imported${skipped ? `, ${skipped} skipped` : ""}`);
+    const res = await API.addTransactions(good);
+    await refresh(); render();
+    const skipped = (data.length - good.length) + (res?.skipped || 0);
+    toast(`${res?.inserted ?? good.length} transactions imported${skipped ? `, ${skipped} skipped` : ""}`);
   });
 }
 function download(name, rows) {
