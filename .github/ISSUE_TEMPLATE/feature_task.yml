@@ -39,7 +39,7 @@ body:
       label: Acceptance Criteria
       placeholder: |
         - [ ] Works with sample data in data/
-        - [ ] Matches Shared Data Contract in ROLE-GUIDES.md
+        - [ ] Matches Shared Data Contract in docs/ROLE-GUIDES.md
         - [ ] Tested locally before opening PR
     validations:
       required: true
