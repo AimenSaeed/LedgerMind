@@ -12,7 +12,7 @@
 
 | Member | Role | Owned Folder(s) | Core Deliverables |
 | --- | --- | --- | --- |
-| **Aimen Saeed** | Invoice Processing / OCR Developer | `ocr/`, `data/`, `tests/ocr/` | Document reader (PyMuPDF, Tesseract, hybrid fallback), field parser, extractor API, 18 synthetic invoices, 25-row bank CSV, ground truth, 24 OCR tests |
+| **Aimen Saeed** | Invoice Processing / OCR Developer & Project Manager | `ocr/`, `data/`, `tests/ocr/` | Document reader (PyMuPDF, Tesseract, hybrid fallback), field parser, extractor API, 18 synthetic invoices, 25-row bank CSV, ground truth, 24 OCR tests |
 | **Hassan Ahmad** | Backend & AI/ML Developer | `backend/`, `tests/backend/` | FastAPI server, SQLite database, transaction categorization, invoice-to-bank matching, discrepancy detection, API integration, 5 backend tests |
 | **Mujeeb Ullah** | Frontend / UI Developer | `frontend/` | Dashboard UI, invoice upload & manual review form, transactions view, matching & alerts interface, reports & CSV export |
 
