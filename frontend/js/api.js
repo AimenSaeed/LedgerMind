@@ -128,9 +128,46 @@ const API = (() => {
       );
     },
 
+    async uploadTransactionsCSV(file) {
+      return tryLive(
+        async () => {
+          const form = new FormData();
+          form.append("file", file);
+          return http("/transactions/upload", { method: "POST", body: form });
+        },
+        () => {
+          throw new Error("Backend unreachable");
+        }
+      );
+    },
+
     async addTransactions(rows) {
-      rows.forEach(r => db.transactions.push({ id: uid("t"), ...r }));
-      save();
+      const csvCell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const csvLines = ["transaction_id,transaction_date,description,amount,type"];
+      rows.forEach(r => {
+        const rawAmt = Number(r.amount);
+        const txType = r.type ? String(r.type).toLowerCase() : (rawAmt < 0 ? "debit" : "credit");
+        const txId = r.transaction_id || uid("TXN-").toUpperCase();
+        const txDate = r.transaction_date || r.date;
+        csvLines.push(
+          [txId, txDate, r.description, Math.abs(rawAmt).toFixed(2), txType].map(csvCell).join(",")
+        );
+      });
+      const blob = new Blob([csvLines.join("\n")], { type: "text/csv" });
+      const file = new File([blob], "manual_transactions.csv", { type: "text/csv" });
+
+      return tryLive(
+        async () => {
+          const form = new FormData();
+          form.append("file", file);
+          return http("/transactions/upload", { method: "POST", body: form });
+        },
+        () => {
+          rows.forEach(r => db.transactions.push({ id: uid("t"), ...r }));
+          save();
+          return { inserted: rows.length, skipped: 0 };
+        }
+      );
     },
 
     async setCategory(id, category) {
